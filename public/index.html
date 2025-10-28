@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Our Voice — MGNREGA (Maharashtra)</title>
+  <style>
+    :root{
+      --primary:#007bff; --bg:#f6f8fb; --card:#fff;
+    }
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;background:linear-gradient(180deg,#f6f8fb,#e9f0fb);color:#222}
+    header{background:var(--primary);color:#fff;padding:18px 16px;text-align:center;font-size:20px;font-weight:700}
+    .center{max-width:900px;margin:26px auto;padding:0 16px}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:18px}
+    select,input[type=text]{padding:12px;border-radius:10px;border:1px solid #ddd;min-width:220px}
+    button{background:var(--primary);color:#fff;border:none;padding:12px 18px;border-radius:10px;cursor:pointer;font-weight:700}
+    button:active{transform:translateY(1px)}
+    .card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 6px 18px rgba(20,40,70,0.08);margin-top:12px}
+    .big{font-size:20px;font-weight:700}
+    .small{font-size:14px;color:#555}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .lang{margin-left:12px}
+    .output{margin-top:12px}
+    .record{border-radius:10px;padding:14px;background:#fbfcff;margin-bottom:12px}
+    .icon{font-size:36px;margin-right:12px}
+    .no-data{color:#b02a37;font-weight:700}
+    .bigbtn{display:flex;align-items:center;gap:10px;background:#0b6efd;color:#fff;padding:14px;border-radius:12px;border:none;font-size:16px}
+  </style>
+</head>
+<body>
+  <header id="title">Our Voice — MGNREGA (Maharashtra)</header>
+
+  <main class="center">
+    <div class="card">
+      <div class="row controls">
+      <select id="districtSelect">
+        <option value="raigad">Raigad</option>
+        <option value="pune">Pune</option>
+        <option value="jalna">Jalna</option>
+        <option value="parbhani">Parbhani</option>
+        <option value="amravati">Amravati</option>
+        <option value="washim">Washim</option>
+      </select>
+
+        <button id="goBtn" class="bigbtn" title="Show performance">🔎 Show</button>
+
+        <div class="lang">
+          <label for="lang">Language</label>
+          <select id="lang" aria-label="Language">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="explain" class="small">Choose district → click Show → see simple results (green = good, red = poor)</div>
+      <div id="output" class="output"></div>
+    </div>
+  </main>
+
+  <script>
+const T = {
+  en: {
+    title: "Our Voice — MGNREGA (Maharashtra)",
+    explain: "Choose district → click Show → see simple results (green = good, red = poor)",
+    nodata: "No data found for this district.",
+    loading: "Loading...",
+    statusGood: "Good",
+    statusBad: "Needs Attention",
+    statusLabel: "Status",
+    totalExp: "Total Expenditure",
+    totalHouseholds: "Total Households Worked",
+    totalIndividuals: "Total Individuals Worked",
+    totalJobCards: "Total Active Job Cards",
+    totalWorkers: "Total Active Workers"
+  },
+  hi: {
+    title: "हमारी आवाज़ — मनरेगा (महाराष्ट्र)",
+    explain: "जिला चुनें → Show दबाएँ → सरल परिणाम देखें (हरा = अच्छा, लाल = खराब)",
+    nodata: "इस जिले के लिए डेटा नहीं मिला।",
+    loading: "लोड हो रहा है...",
+    statusGood: "अच्छा",
+    statusBad: "ध्यान की आवश्यकता",
+    statusLabel: "स्थिति",
+    totalExp: "कुल व्यय",
+    totalHouseholds: "कुल कार्यरत परिवार",
+    totalIndividuals: "कुल कार्यरत व्यक्ति",
+    totalJobCards: "सक्रिय जॉब कार्ड",
+    totalWorkers: "सक्रिय श्रमिक"
+  },
+  mr: {
+    title: "आपली आवाज — मनरेगा (महाराष्ट्र)",
+    explain: "जिल्हा निवडा → Show दाबा → सोपे परिणाम पहा (हिरवा = चांगले, लाल = खराब)",
+    nodata: "या जिल्ह्यासाठी डेटा मिळाला नाही.",
+    loading: "लोड करत आहे...",
+    statusGood: "चांगले",
+    statusBad: "काळजी आवश्यक",
+    statusLabel: "स्थिती",
+    totalExp: "एकूण खर्च",
+    totalHouseholds: "काम केलेली एकूण कुटुंबे",
+    totalIndividuals: "काम केलेले एकूण व्यक्ती",
+    totalJobCards: "सक्रिय जॉब कार्ड्स",
+    totalWorkers: "सक्रिय मजूर"
+  }
+};
+
+const langSelect = document.getElementById("lang");
+function setLang(l){
+  const t = T[l];
+  document.getElementById("title").innerText = t.title;
+  document.getElementById("explain").innerText = t.explain;
+}
+langSelect.addEventListener("change", ()=> setLang(langSelect.value));
+setLang("en");
+
+const btn = document.getElementById("goBtn");
+const out = document.getElementById("output");
+const districtSelect = document.getElementById("districtSelect");
+
+function renderMessage(msg, isError){
+  out.innerHTML = `<div class="${isError?'no-data':''}">${msg}</div>`;
+}
+
+async function showRecords(records) {
+  if (!records || records.length === 0) {
+    renderMessage(T[langSelect.value].nodata, true);
+    return;
+  }
+
+  out.innerHTML = "";
+  const t = T[langSelect.value];
+  const toShow = records.slice(0, 6);
+
+  for (const r of toShow) {
+    const district = r.district_name || r.district || r.DISTRICT || "Unknown";
+    const month = r.month || r.report_month || r.reported_month || "";
+    const year = r.finyear || r.year || r.fy || "";
+
+    const totalExp = r.Total_Exp || r.total_expenditure || "N/A";
+    const totalHouseholds = r.Total_Households_Worked || r.households_worked || "N/A";
+    const totalIndividuals = r.Total_Individuals_Worked || r.individuals_worked || "N/A";
+    const totalJobCards = r.Total_No_of_Active_Job_Cards || r.active_job_cards || "N/A";
+    const totalWorkers = r.Total_No_of_Active_Workers || r.active_workers || "N/A";
+
+    let score = 0;
+    if (Number(totalWorkers) > 5000 || Number(totalIndividuals) > 3000) score += 1;
+    const color = score > 0 ? "#09814a" : "#d63447";
+    const status = score > 0 ? t.statusGood : t.statusBad;
+
+    const card = document.createElement("div");
+    card.className = "record";
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="icon">🏢</div>
+        <div>
+          <div class="big">${district}</div>
+          <div class="small">${month} ${year}</div>
+        </div>
+      </div>
+      <div style="margin-top:10px;line-height:1.6">
+        <div><b>${t.totalExp}:</b> ${totalExp}</div>
+        <div><b>${t.totalHouseholds}:</b> ${totalHouseholds}</div>
+        <div><b>${t.totalIndividuals}:</b> ${totalIndividuals}</div>
+        <div><b>${t.totalJobCards}:</b> ${totalJobCards}</div>
+        <div><b>${t.totalWorkers}:</b> ${totalWorkers}</div>
+        <div style="margin-top:8px">
+          <b>${t.statusLabel}:</b>
+          <span style="color:${color};font-weight:700">${status}</span>
+        </div>
+      </div>
+    `;
+    out.appendChild(card);
+  }
+}
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude, longitude } = pos.coords;
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`);
+      const data = await res.json();
+      const districtName = data.address.district || data.address.county || data.address.state_district;
+      if (districtName) {
+        document.getElementById("districtSelect").value = districtName.toLowerCase();
+        console.log("Detected district:", districtName);
+      }
+    } catch (e) {
+      console.log("Location lookup failed", e);
+    }
+  });
+}
+
+btn.addEventListener("click", async () => {
+  const d = districtSelect.value.trim();
+  if(!d){ renderMessage("Please select a district.", true); return; }
+  renderMessage(T[langSelect.value].loading);
+  try{
+    const res = await fetch(`/api/mgnrega/${encodeURIComponent(d)}`);
+    const json = await res.json();
+    if(json && json.records) {
+      if(Array.isArray(json.records)) return showRecords(json.records);
+    }
+    if(Array.isArray(json)) return showRecords(json);
+    if(json && Array.isArray(json.records) && json.records.length === 0) {
+      renderMessage(T[langSelect.value].nodata, true); return;
+    }
+    renderMessage(JSON.stringify(json).slice(0, 300));
+  }catch(e){
+    console.error(e);
+    renderMessage("Network error: unable to fetch data. Either API resource_id is wrong, or network blocked.", true);
+  }
+});
+  </script>
+</body>
+</html>
